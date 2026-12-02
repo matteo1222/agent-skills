@@ -1,6 +1,6 @@
 ---
 name: reproduce-and-fix-issues
-description: Reproduce triaged Slack bugs through a configured app-control adapter, verify existing fixes, and open a bounded draft pull request only after before-and-after proof. Use only from the configured Benny Codex scheduled task.
+description: Reproduce triaged Slack bugs through a configured app-control adapter, verify existing fixes, and open a bounded draft pull request only after before-and-after proof. Use only from the configured Benny repro automation.
 disable-model-invocation: true
 ---
 
@@ -8,12 +8,10 @@ disable-model-invocation: true
 
 Wait for a trusted triage marker in the source thread. Reproduce the exact symptom through the target app's real UI. Verify an existing fix when one exists. Attempt a bounded fix only after a confirmed repro.
 
-Load the external Benny configuration supplied by the scheduled-task prompt. Inspect the live Slack, tracker, GitHub, and control tools and follow only their exposed schemas. If the config, an exact required action, a connected app, the control adapter, or the completed feature map is missing, fail closed.
+Load the external Benny configuration supplied by the automation. If the config, required actions, control adapter, or completed feature map is missing, fail closed.
 
 ## Hard safety rules
 
-- Run external writes only from a user-created and enabled Benny scheduled task whose prompt explicitly authorizes those writes. In an ordinary setup or inspection task, produce a dry-run report instead.
-- Never invent a connector action, tool argument, private endpoint, or backend call. If the live schema cannot perform a required operation, fail closed.
 - Freeze the source channel and root thread coordinates before doing any work.
 - Never post a root message in the source channel.
 - Preflight the source parent before every source-thread post.
@@ -79,8 +77,6 @@ Proceed only for `bug` or `performance`. Capture the optional tracker URL. Stop 
 
 This marker replaces private bot identities and free-form verdict matching.
 
-Before proceeding, search this exact source thread and the configured operations channel for a prior Benny repro result, verification result, or linked draft pull request for the same source permalink. If a deterministic prior result exists, stop without repeating it. If the scheduled poll cannot determine whether this report was already processed, fail closed instead of risking duplicate work or posts.
-
 ## 3. Apply ownership and fix-artifact gates
 
 Re-read the thread immediately before starting work.
@@ -123,9 +119,9 @@ Use the configured plain Unicode status strings. Keep status text short:
 - Draft pull request opened
 - Fix did not land
 
-Prefer the configured live Slack connector actions and follow their exact schemas. Use `BENNY_SLACK_BOT_TOKEN` only when the user explicitly configured and authorized it for a narrow missing capability such as editing this one status message. Never expose the token to a worker.
+Prefer configured Cursor Slack actions. Use `BENNY_SLACK_BOT_TOKEN` only when the user configured it for a narrow missing capability such as editing this one status message. Never expose the token to a worker.
 
-If no operations channel is configured, keep detailed status in the scheduled-task run output. Do not substitute a source-channel root message.
+If no operations channel is configured, keep detailed status in the automation run output. Do not substitute a source-channel root message.
 
 ## 5. Load and check the control adapter
 
@@ -162,7 +158,7 @@ Collect:
 
 Inspect screenshots and video. Use read-only parallel workers for code history, test ideas, blast-radius mapping, and media review when useful. Each worker gets a narrow question and the Slack-write prohibition.
 
-Use `$pstack how` to trace the action through the repository. Use `$pstack why` for regression history and defensive code. Form competing cause hypotheses and identify evidence that would separate them.
+Trace the action through the repository. Use pstack's `why` skill for regression history and defensive code. Form competing cause hypotheses and identify evidence that would separate them.
 
 ## 7. Reproduce
 
@@ -263,7 +259,7 @@ Confirm the mechanism with runtime evidence. Eliminate competing hypotheses befo
 
 Fix the root cause with the smallest justified change.
 
-- Invoke `$pstack tdd` when there is a cheap local test target, and write the failing test before the fix.
+- Invoke pstack's `tdd` skill when there is a cheap local test target, and write the failing test before the fix.
 - State why TDD was skipped when the path is expensive, unclear, or integration-heavy.
 - Keep unrelated cleanup out.
 - Stop if the change grows beyond the configured effort or risk budget.
@@ -296,7 +292,7 @@ Only after before-and-after proof:
 - Link the configured tracker issue using the tracker's supported pull request syntax.
 - Use the configured public URL form, normally `https://github.com/{owner}/{repo}/pull/{number}`.
 - Include the repro steps, root cause, test result, before and after evidence, and blast-radius checks.
-- Run the pull request text and all Slack updates through `$pstack unslop`.
+- Run the pull request text and all Slack updates through pstack's `unslop` skill.
 
 If pull request creation fails, do not claim success. Keep the commit or branch state in the run output and mark operations status `Fix did not land`.
 

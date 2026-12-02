@@ -1,6 +1,6 @@
 ---
 name: triage-issue-reports
-description: Triage Slack issue reports with one thread-only verdict, evidence review, cause-aware routing, tracker dedupe, and fail-closed ticket creation. Use only from the configured Benny Codex scheduled task.
+description: Triage Slack issue reports with one thread-only verdict, evidence review, cause-aware routing, tracker dedupe, and fail-closed ticket creation. Use only from the configured Benny triage automation.
 disable-model-invocation: true
 ---
 
@@ -8,12 +8,10 @@ disable-model-invocation: true
 
 Classify one Slack report and post one useful verdict in its source thread. Create a tracker issue only for a clear, new bug. Do not reproduce or fix it here.
 
-Load the external Benny configuration supplied by the scheduled-task prompt. Inspect the live Slack and tracker tools and follow only their exposed schemas. If the config, an exact required action, or its connected app is missing, malformed, or incomplete, stop without posting or writing to the tracker.
+Load the external Benny configuration supplied by the automation. If the config is missing, malformed, or incomplete, stop without posting or writing to the tracker.
 
 ## Hard safety rules
 
-- Run external writes only from a user-created and enabled Benny scheduled task whose prompt explicitly authorizes those writes. In an ordinary setup or inspection task, produce a dry-run report instead.
-- Never invent a connector action, tool argument, private endpoint, or backend call. If the live schema cannot perform a required operation, fail closed.
 - The source channel and root thread coordinates are immutable.
 - Never post a root message in the source channel.
 - Never post to another channel, broadcast a reply, send a DM, or start a replacement thread.
@@ -70,7 +68,7 @@ Use evidence already in the thread before asking the reporter for more.
 
 ## 3. Trace cause before routing
 
-Do a bounded source and history pass before choosing an owner or destination. Use `$pstack how` to trace the path from the reported action to the observed result. Use `$pstack why` when the report looks like a regression or touches defensive code.
+Do a bounded source and history pass before choosing an owner or destination. Trace the path from the reported action to the observed result. Use pstack's `why` skill when the report looks like a regression or touches defensive code.
 
 1. Identify the likely code path from the reported action to the observed result.
 2. Check whether the visible symptom belongs to that code path or a dependency below it.
@@ -223,11 +221,11 @@ Marker contract:
 [benny:other]
 ```
 
-Use only the configured marker strings. The repro scheduled task trusts the marker only when it comes from the configured triage identity in this source thread.
+Use only the configured marker strings. The repro automation trusts the marker only when it comes from the configured triage identity in this source thread.
 
 After posting, read the same source thread and verify the verdict appears under `SOURCE_THREAD_TS`. If it does not, never retry at the root.
 
-If this run created a tracker issue and the verdict did not land, use the adapter's compensation action. Verify that the issue is canceled, closed, or deleted. If compensation cannot be verified, report the failure only in the scheduled-task run output.
+If this run created a tracker issue and the verdict did not land, use the adapter's compensation action. Verify that the issue is canceled, closed, or deleted. If compensation cannot be verified, report the failure only in the automation run output.
 
 ## 10. Watch one follow-up window
 
@@ -237,6 +235,6 @@ Watch the source thread for the configured follow-up window, then stop.
 - Apply a concrete correction to the tracker issue when safe.
 - Do not emit a second marker in the same run.
 - Stay out of human coordination and side chatter.
-- Stop early if someone asks the scheduled task to stop.
+- Stop early if someone asks the automation to stop.
 
 Do not extend the window more than once. A new report should start a new run.
