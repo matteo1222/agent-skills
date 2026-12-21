@@ -189,6 +189,7 @@ Requires Python 3.x. [More info](https://github.com/nextlevelbuilder/ui-ux-pro-m
 | [explain-diff-html-recursive](explain-diff-html-recursive/SKILL.md) | Explain important or difficult code recursively in expandable HTML; uses [explain-diff-html](explain-diff-html/SKILL.md) for shared presentation rules |
 | [show-me](show-me/SKILL.md) | Explain the current topic visually with concise diagrams, code sketches, and focused HTML artifacts (from [humanlayer/skills](https://github.com/humanlayer/skills/tree/main/plugins/show-me/skills/show-me)) |
 | [show-me-recursive](show-me-recursive/SKILL.md) | Explain important or difficult parts of a topic with recursive visual drill-downs; uses [show-me](show-me/SKILL.md) for visual selection |
+| [under-the-hood](under-the-hood/SKILL.md) | Build an interactive explainer page with animated twin-panel SVG figures and an open-answer quiz (decide questions require a written why), in the voice and motion style of PlanetScale's "Go vs Rust: What happens under the hood" |
 | [source-driven-development](source-driven-development/SKILL.md) | Ground framework-specific implementation decisions in official documentation and source citations (from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills)) |
 | [grilling-frontend-prototyping](grilling-frontend-prototyping/SKILL.md) | Converge on frontend look and feel through prototype-backed grilling rounds (from [will-ness-ai/skills](https://github.com/will-ness-ai/skills)) |
 | [emil-design-eng](emil-design-eng/SKILL.md) | Emil Kowalski's design-engineering philosophy for polished UI, components, and animation (from [emilkowalski/skill](https://github.com/emilkowalski/skill)) |
@@ -428,6 +429,7 @@ Some skills require additional setup. Generally, the agent will walk you through
 - **wait-what**: No dependencies (plain-language re-pitch skill). From [mattpocock/skills](https://github.com/mattpocock/skills).
 - **wizard**: Requires Bash; generated wizards may also use `gh` and project-specific CLIs. From [mattpocock/skills](https://github.com/mattpocock/skills).
 - **write-a-skill**: No dependencies (meta skill for creating skills). From [mattpocock/skills](https://github.com/mattpocock/skills).
+- **under-the-hood**: No dependencies (self-contained HTML output). Optional: Playwright to check the page renders. Style modelled on PlanetScale's [Go vs Rust](https://planetscale.com/blog/go-vs-rust); written per [writing-for-agents](writing-for-agents/SKILL.md).
 - **first-principles**: No dependencies (reasoning method skill). Distilled from Musk's Kevin Rose (2012) and Wired (2012) interviews and the "idiot index" in Isaacson's *Elon Musk* (2023).
 - **five-step**: No dependencies (process-improvement method skill). Distilled from Musk's own account of the method (book chapter "5步工作法").
 - **writing-for-agents**: No dependencies (agent-document and spaced-repetition prompt reference). From [mattpocock/skills](https://github.com/mattpocock/skills).

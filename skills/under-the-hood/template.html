@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table scan vs index: what happens under the hood</title>
+<!--
+  under-the-hood starter. Replace the article, the figures, and QUIZ below.
+  Keep: the tokens, the layout, runFigure(), and the quiz component.
+  The demo topic (table scan vs B-tree index) only shows each part working.
+-->
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: #fafafa; --ink: #111; --secondary: #616161; --trace: #818181; --well: #ebebeb;
+  --orange: #f35815; --blue: #144eb6; --tint: 11%;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #111; --ink: #fafafa; --secondary: #c1c1c1; --well: #2b2b2b; --blue: #0e73cc; --tint: 25%; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/24px var(--mono); }
+main { max-width: 760px; margin: 0 auto; padding: 48px 20px 96px; }
+h1 { font-size: 28px; line-height: 36px; margin: 0 0 8px; }
+.byline { color: var(--secondary); margin: 0 0 40px; }
+h2 { font-size: 16px; margin: 56px 0 16px; }
+h3 { font-size: 16px; margin: 40px 0 12px; color: var(--secondary); }
+p { margin: 0 0 20px; }
+code { font-family: var(--mono); background: color-mix(in srgb, var(--trace) 18%, var(--paper)); padding: 1px 4px; }
+pre { background: color-mix(in srgb, var(--ink) 92%, var(--paper)); color: var(--paper); padding: 16px 20px; overflow-x: auto; margin: 0 0 20px; }
+@media (prefers-color-scheme: dark) { pre { background: #1a1a1a; color: var(--ink); } }
+pre code { background: none; padding: 0; }
+.note { border-left: 2px solid var(--trace); padding: 4px 0 4px 16px; margin: 0 0 20px; color: var(--secondary); }
+.note b { display: block; color: var(--ink); letter-spacing: .06em; font-size: 13px; }
+
+/* Figures */
+figure.twin { margin: 28px 0 32px; }
+figure.twin .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 640px) { figure.twin .panels { grid-template-columns: 1fr; } }
+figure.twin svg { display: block; width: 100%; height: auto; font-family: var(--mono); }
+figure.twin figcaption { color: var(--secondary); font-size: 14px; margin-top: 10px; display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+figure.twin button { font: 13px var(--mono); letter-spacing: .06em; color: var(--ink); background: none; border: 1px solid var(--trace); padding: 2px 10px; cursor: pointer; }
+svg .heading { font-size: 26px; font-weight: 700; fill: var(--ink); }
+svg .sub { font-size: 20px; fill: var(--secondary); }
+svg .unit { font-size: 18px; fill: var(--secondary); letter-spacing: .06em; }
+svg .readout { font-size: 44px; fill: var(--ink); }
+svg .label { font-size: 18px; fill: var(--ink); letter-spacing: .04em; }
+svg .rule { stroke: var(--trace); stroke-opacity: .42; }
+svg .cell { fill: var(--paper); stroke: var(--trace); stroke-width: 1.25; }
+svg .cell.on { fill: color-mix(in srgb, var(--tone) var(--tint), var(--paper)); stroke: var(--tone); stroke-width: 2; }
+svg .cell.hit { fill: var(--tone); stroke: var(--tone); }
+svg .rail { fill: none; stroke: var(--trace); stroke-width: 1.5; }
+svg .pulse { fill: var(--tone); stroke: var(--paper); }
+svg.costly { --tone: var(--orange); }
+svg.lean { --tone: var(--blue); }
+
+/* Quiz */
+.quiz { margin-top: 64px; border-top: 1px solid var(--trace); padding-top: 8px; }
+.q { margin: 32px 0; }
+.q .meta { color: var(--secondary); font-size: 13px; letter-spacing: .06em; }
+.q label { display: block; margin: 10px 0 4px; color: var(--secondary); font-size: 14px; }
+.q input, .q textarea { width: 100%; font: 15px/22px var(--mono); color: var(--ink); background: var(--paper); border: 1px solid var(--trace); padding: 8px 10px; }
+.q textarea { min-height: 88px; resize: vertical; }
+.q input:focus, .q textarea:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+.q .row { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+.q button, .quiz > button { font: 14px var(--mono); color: var(--paper); background: var(--ink); border: 0; padding: 8px 16px; cursor: pointer; }
+.q button:disabled { opacity: .35; cursor: not-allowed; }
+.q .hint { color: var(--secondary); font-size: 13px; }
+.q .key { display: none; margin-top: 14px; border-left: 2px solid var(--blue); padding-left: 14px; }
+.q.done .key { display: block; }
+.q .key ul { margin: 6px 0 0; padding-left: 18px; }
+#copied { color: var(--secondary); margin-left: 12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Table scan vs index: what happens under the hood</h1>
+<p class="byline">A starter page for the under-the-hood skill</p>
+
+<p>For years we told ourselves the database would figure it out. Then the table grew past a million rows and one query took the whole page down with it.</p>
+<p>The fix is usually one line. Let's look at what that line changes.</p>
+
+<h2>Reading one row</h2>
+<p>Take our favorite query: <code>SELECT * FROM users WHERE id = 42</code>.</p>
+<p>Without an index, the database has no idea where row 42 lives. So it starts at the top. It reads a row, checks the id, moves on. It does that until it finds 42. This is called a sequential scan.</p>
+<p>With a B-tree index on <code>id</code>, it reads the root, picks a branch, reads one more page, and lands on the row. Three reads, however long the table gets.</p>
+
+<figure class="twin" id="fig-lookup">
+  <div class="panels" role="img" aria-label="A scan reads every row until it finds the match; an index lookup reads three pages."></div>
+  <figcaption><span>A scan reads every row until the match; an index reads three pages.</span><button type="button" data-replay>REPLAY</button></figcaption>
+</figure>
+
+<div class="note"><b>NOTE</b>Run <code>EXPLAIN ANALYZE</code> on the query and look for <code>Seq Scan</code> or <code>Index Scan</code>.</div>
+
+<p>The scan pays on every read. The index pays once, when you write.</p>
+
+<section class="quiz" id="quiz">
+  <h2>Check yourself</h2>
+  <p>Answer in your own words. Where a question asks you to choose, say why: the reason is the answer.</p>
+  <div id="questions"></div>
+  <button type="button" id="copy">Copy answers</button><span id="copied" aria-live="polite"></span>
+</section>
+
+</main>
+
+<script>
+/* ---------- Figure driver: one clock per figure, runs only on screen ---------- */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function runFigure(fig, draw, stillAt) {
+  let t0 = null, raf = 0, visible = false, playing = !reduceMotion;
+  const tick = now => { if (t0 === null) t0 = now; draw((now - t0) / 1000); raf = requestAnimationFrame(tick); };
+  const start = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; visible && playing ? start() : stop(); }).observe(fig);
+  draw(stillAt);
+  const replay = fig.querySelector('[data-replay]');
+  if (replay) { if (reduceMotion) replay.textContent = 'PLAY'; replay.onclick = () => { playing = true; t0 = null; if (visible) start(); }; }
+}
+
+/* ---------- SVG helpers ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, parent) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+function text(parent, x, y, cls, str, anchor) { const n = el('text', { x, y, class: cls }, parent); if (anchor) n.setAttribute('text-anchor', anchor); n.textContent = str; return n; }
+function panel(container, tone, heading, input, unit) {
+  const svg = el('svg', { viewBox: '0 0 710 390', class: tone, 'aria-hidden': 'true' }, container);
+  const defs = el('defs', {}, svg);
+  const dots = el('pattern', { id: tone + '-dots', width: 16, height: 16, patternUnits: 'userSpaceOnUse' }, defs);
+  el('circle', { cx: 8, cy: 8, r: 1.1, fill: 'var(--trace)', opacity: .36 }, dots);
+  text(svg, 12, 40, 'heading', heading);
+  text(svg, 12, 70, 'sub', input);
+  const readout = text(svg, 698, 44, 'readout', '0', 'end');
+  text(svg, 698, 70, 'unit', unit, 'end');
+  el('path', { d: 'M12 88H698', class: 'rule' }, svg);
+  el('rect', { x: 8, y: 96, width: 694, height: 286, fill: `url(#${tone}-dots)` }, svg);
+  return { svg, readout };
+}
+
+/* ---------- Demo figure: scan vs index ---------- */
+(function () {
+  const fig = document.getElementById('fig-lookup');
+  const box = fig.querySelector('.panels');
+  const STEP = 0.35;                     // seconds per page read, same clock for both
+  const ROWS = 12, TARGET = 11;          // the match sits near the end of the table
+
+  const L = panel(box, 'costly', 'NO INDEX', 'WHERE id = 42', 'LOOKUPS');
+  const rows = [];
+  for (let i = 0; i < ROWS; i++) {
+    const y = 108 + i * 22;
+    rows.push(el('rect', { x: 210, y, width: 290, height: 16, class: 'cell' }, L.svg));
+  }
+  text(L.svg, 520, 124, 'label', 'SEQ SCAN');
+
+  const R = panel(box, 'lean', 'B-TREE INDEX', 'WHERE id = 42', 'LOOKUPS');
+  const PATH = [[355, 130], [225, 220], [160, 310]];          // root -> branch -> leaf holding id 42
+  const box_ = ([x, y]) => el('rect', { x: x - 55, y: y - 18, width: 110, height: 36, class: 'cell' }, R.svg);
+  const nodes = PATH.map(box_);
+  [[485, 220], [290, 310], [420, 310], [550, 310]].forEach(box_);
+  el('path', { d: 'M355 148V170H225V202 M355 170H485V202 M225 238V260H160V292 M225 260H290V292 M485 238V260H420V292 M485 260H550V292', class: 'rail' }, R.svg);
+  text(R.svg, 355, 136, 'label', 'ROOT', 'middle');
+  const pulse = el('circle', { r: 6, class: 'pulse' }, R.svg);
+
+  function draw(t) {
+    // Left: one lookup = TARGET+1 page reads
+    const lLen = (TARGET + 1) * STEP + 0.6, lt = t % lLen, li = Math.min(TARGET, Math.floor(lt / STEP));
+    rows.forEach((r, i) => r.setAttribute('class', 'cell' + (i === li && lt < (TARGET + 1) * STEP && i !== TARGET ? ' on' : '') + (i === TARGET && li === TARGET ? ' hit' : '')));
+    L.readout.textContent = Math.floor(t / lLen);
+    // Right: one lookup = 3 page reads
+    const rLen = 3 * STEP + 0.6, rt = t % rLen, ri = Math.min(2, Math.floor(rt / STEP));
+    nodes.forEach((n, i) => n.setAttribute('class', 'cell' + (i === ri ? (i === 2 ? ' hit' : ' on') : '')));
+    const [x, y] = PATH[ri];
+    pulse.setAttribute('cx', x + 55); pulse.setAttribute('cy', y);
+    R.readout.textContent = Math.floor(t / rLen);
+  }
+  runFigure(fig, draw, 7.3);
+})();
+
+/* ---------- Quiz: open answers only; decide questions require a why ---------- */
+const QUIZ = [
+  { kind: 'decide', section: 'Reading one row',
+    prompt: 'An audit table gets 50,000 inserts a second and is read once a month by a batch job that reads every row. Add an index on created_at, or leave it bare?',
+    key: ['Every insert must also update each index, so writes get slower on a write-heavy table.',
+          'A job that reads every row scans anyway; an index saves nothing on a full read.',
+          'Adding it is defensible only if the monthly job filters to a narrow time range.'] },
+  { kind: 'explain', section: 'Reading one row',
+    prompt: 'Explain to a teammate why the indexed lookup stays at about three reads when the table grows from a thousand rows to a billion.',
+    key: ['Each B-tree page holds hundreds of keys, so each level multiplies reach by hundreds.',
+          'Depth grows with the log of the row count: a billion rows is still only a few levels.'] },
+  { kind: 'predict', section: 'Reading one row',
+    prompt: 'Press REPLAY on the figure. If the match moved to the first row of the table, what would the left counter do, and why?',
+    key: ['The scan would stop after one read, so it would count about as fast as the index.',
+          'A scan\u2019s cost depends on where the match sits; the index\u2019s does not.'] },
+];
+const MIN_WHY_WORDS = 8;
+const words = s => s.trim().split(/\s+/).filter(Boolean).length;
+
+function renderQuiz() {
+  const host = document.getElementById('questions');
+  QUIZ.forEach((q, n) => {
+    const d = document.createElement('div');
+    d.className = 'q'; d.dataset.n = n;
+    const id = 'q' + n;
+    const fields = q.kind === 'decide'
+      ? `<label for="${id}-pick">Your pick</label><input id="${id}-pick" autocomplete="off">
+         <label for="${id}-why">Because\u2026 (required)</label><textarea id="${id}-why" placeholder="because\u2026 name what happens under the hood that makes this the right pick"></textarea>`
+      : `<label for="${id}-ans">Your answer</label><textarea id="${id}-ans"></textarea>`;
+    d.innerHTML = `<div class="meta">${n + 1}. ${q.kind.toUpperCase()} \u00b7 ${q.section}</div><p></p>${fields}
+      <div class="row"><button type="button">Submit</button><span class="hint"></span></div>
+      <div class="key"><b>A strong answer names:</b><ul></ul></div>`;
+    d.querySelector('p').textContent = q.prompt;
+    const ul = d.querySelector('ul');
+    q.key.forEach(k => { const li = document.createElement('li'); li.textContent = k; ul.appendChild(li); });
+    const btn = d.querySelector('button'), hint = d.querySelector('.hint');
+    const check = () => {
+      if (q.kind === 'decide') {
+        const pick = d.querySelector('input').value.trim(), w = words(d.querySelector('textarea').value);
+        btn.disabled = !pick || w < MIN_WHY_WORDS;
+        hint.textContent = !pick ? 'Type your pick.' : w < MIN_WHY_WORDS ? `Add your why (${w}/${MIN_WHY_WORDS} words).` : '';
+      } else {
+        btn.disabled = !d.querySelector('textarea').value.trim();
+        hint.textContent = '';
+      }
+    };
+    d.addEventListener('input', check); check();
+    btn.addEventListener('click', () => { d.classList.add('done'); btn.textContent = 'Resubmit'; });
+    host.appendChild(d);
+  });
+}
+
+function answersText() {
+  return QUIZ.map((q, n) => {
+    const v = s => (document.getElementById(`q${n}-${s}`) || {}).value?.trim() || '(blank)';
+    const body = q.kind === 'decide' ? `Pick: ${v('pick')}\nBecause: ${v('why')}` : `Answer: ${v('ans')}`;
+    return `Q${n + 1} [${q.kind} \u00b7 ${q.section}] ${q.prompt}\n${body}`;
+  }).join('\n\n');
+}
+document.getElementById('copy').addEventListener('click', async () => {
+  const txt = answersText(), out = document.getElementById('copied');
+  try { await navigator.clipboard.writeText(txt); }
+  catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  out.textContent = 'Copied. Paste it back to the agent for grading.';
+});
+renderQuiz();
+</script>
+</body>
+</html>
