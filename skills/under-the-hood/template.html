@@ -85,11 +85,11 @@ svg.lean { --tone: var(--blue); }
 <h2>Reading one row</h2>
 <p>Take our favorite query: <code>SELECT * FROM users WHERE id = 42</code>.</p>
 <p>Without an index, the database has no idea where row 42 lives. So it starts at the top. It reads a row, checks the id, moves on. It does that until it finds 42. This is called a sequential scan.</p>
-<p>With a B-tree index on <code>id</code>, it reads the root, picks a branch, reads one more page, and lands on the row. Three reads, however long the table gets.</p>
+<p>With a B-tree index on <code>id</code>, it reads the root, picks a branch, reads one more page, and lands on the leaf that points at the row. Then it fetches the row itself from the table. Each level of the tree holds hundreds of keys, so a billion rows is still only a handful of reads. The count grows with the log of the table size, not with the table.</p>
 
 <figure class="twin" id="fig-lookup">
-  <div class="panels" role="img" aria-label="A scan reads every row until it finds the match; an index lookup reads three pages."></div>
-  <figcaption><span>A scan reads every row until the match; an index reads three pages.</span><button type="button" data-replay>REPLAY</button></figcaption>
+  <div class="panels" role="img" aria-label="A scan reads every row until it finds the match; an index lookup reads one page per tree level."></div>
+  <figcaption><span>A scan reads every row until the match; an index reads one page per tree level.</span><button type="button" data-replay>REPLAY</button></figcaption>
 </figure>
 
 <div class="note"><b>NOTE</b>Run <code>EXPLAIN ANALYZE</code> on the query and look for <code>Seq Scan</code> or <code>Index Scan</code>.</div>
@@ -109,14 +109,15 @@ svg.lean { --tone: var(--blue); }
 /* ---------- Figure driver: one clock per figure, runs only on screen ---------- */
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function runFigure(fig, draw, stillAt) {
-  let t0 = null, raf = 0, visible = false, playing = !reduceMotion;
-  const tick = now => { if (t0 === null) t0 = now; draw((now - t0) / 1000); raf = requestAnimationFrame(tick); };
-  const start = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  // elapsed is frozen while stopped, so the figure resumes where it left off
+  let elapsed = 0, last = null, raf = 0, visible = false, playing = !reduceMotion;
+  const tick = now => { if (last !== null) elapsed += (now - last) / 1000; last = now; draw(elapsed); raf = requestAnimationFrame(tick); };
+  const start = () => { if (!raf) { last = null; raf = requestAnimationFrame(tick); } };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; visible && playing ? start() : stop(); }).observe(fig);
   draw(stillAt);
   const replay = fig.querySelector('[data-replay]');
-  if (replay) { if (reduceMotion) replay.textContent = 'PLAY'; replay.onclick = () => { playing = true; t0 = null; if (visible) start(); }; }
+  if (replay) { if (reduceMotion) replay.textContent = 'PLAY'; replay.onclick = () => { playing = true; elapsed = 0; draw(0); if (visible) start(); }; }
 }
 
 /* ---------- SVG helpers ---------- */
@@ -184,7 +185,7 @@ const QUIZ = [
           'A job that reads every row scans anyway; an index saves nothing on a full read.',
           'Adding it is defensible only if the monthly job filters to a narrow time range.'] },
   { kind: 'explain', section: 'Reading one row',
-    prompt: 'Explain to a teammate why the indexed lookup stays at about three reads when the table grows from a thousand rows to a billion.',
+    prompt: 'Explain to a teammate why the indexed lookup only goes from about three reads to about five when the table grows from a thousand rows to a billion.',
     key: ['Each B-tree page holds hundreds of keys, so each level multiplies reach by hundreds.',
           'Depth grows with the log of the row count: a billion rows is still only a few levels.'] },
   { kind: 'predict', section: 'Reading one row',
@@ -237,9 +238,15 @@ function answersText() {
 }
 document.getElementById('copy').addEventListener('click', async () => {
   const txt = answersText(), out = document.getElementById('copied');
+  let ok = true;
   try { await navigator.clipboard.writeText(txt); }
-  catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
-  out.textContent = 'Copied. Paste it back to the agent for grading.';
+  catch {
+    const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    if (ok) ta.remove();
+    else { ta.readOnly = true; ta.style.cssText = 'width:100%;min-height:160px;margin-top:12px;font:13px var(--mono)'; ta.select(); }
+  }
+  out.textContent = ok ? 'Copied. Paste it back to the agent for grading.' : 'Copy was blocked. Your answers are selected below: copy them by hand.';
 });
 renderQuiz();
 </script>
