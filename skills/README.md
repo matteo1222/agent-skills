@@ -278,6 +278,7 @@ Requires Python 3.x. [More info](https://github.com/nextlevelbuilder/ui-ux-pro-m
 | [write-a-skill](write-a-skill/SKILL.md) | Create new skills with proper structure and bundled resources ([mattpocock/skills](https://github.com/mattpocock/skills)) |
 | [first-principles](first-principles/SKILL.md) | Reason from fundamental truths instead of analogy: tag claims, find the physical floor and the "idiot index", rebuild the answer, then test it (from Musk's interviews and Isaacson's biography) |
 | [five-step](five-step/SKILL.md) | Improve a process or system with Musk's five-step algorithm: question requirements, delete, simplify, accelerate, then automate (from Musk's own account of his "5步工作法") |
+| [codebase-sweeps](codebase-sweeps/SKILL.md) | Run Theo's ten codebase-improvement prompts (agent history, compute, tool calls, runtime speed, evals, slop, cost, PRs and issues, tests, CI), one at a time or in parallel under one orchestrator (prompts by [@theo](https://x.com/theo/status/2136193752117252340)) |
 | [writing-for-agents](writing-for-agents/SKILL.md) | Write predictable agent-facing docs and focused spaced-repetition prompts ([mattpocock/skills](https://github.com/mattpocock/skills)) |
 | [zoom-out](zoom-out/SKILL.md) | Ask the agent for a broader map of the relevant code and callers using the project's domain glossary ([mattpocock/skills](https://github.com/mattpocock/skills)) |
 | [no-use-effect](no-use-effect/skill.md) | Enforce no-useEffect rule in React code with 5 replacement patterns and useMountEffect escape hatch ([alvinsng](https://x.com/alvinsng/status/2033969062834045089)) |
@@ -432,6 +433,7 @@ Some skills require additional setup. Generally, the agent will walk you through
 - **under-the-hood**: No dependencies (self-contained HTML output). Optional: Playwright to check the page renders. Style modelled on PlanetScale's [Go vs Rust](https://planetscale.com/blog/go-vs-rust); written per [writing-for-agents](writing-for-agents/SKILL.md).
 - **first-principles**: No dependencies (reasoning method skill). Distilled from Musk's Kevin Rose (2012) and Wired (2012) interviews and the "idiot index" in Isaacson's *Elon Musk* (2023).
 - **five-step**: No dependencies (process-improvement method skill). Distilled from Musk's own account of the method (book chapter "5步工作法").
+- **codebase-sweeps**: Requires `git` and an authenticated `gh` CLI. Running sweeps in parallel needs a harness that can start sessions or background subagents. Prompts verbatim from [Theo's thread](https://x.com/theo/status/2136193752117252340).
 - **writing-for-agents**: No dependencies (agent-document and spaced-repetition prompt reference). From [mattpocock/skills](https://github.com/mattpocock/skills).
 - **zoom-out**: No dependencies (navigation/context skill). From [mattpocock/skills](https://github.com/mattpocock/skills).
 - **no-use-effect**: No dependencies (documentation/patterns skill). From [alvinsng](https://gist.github.com/alvinsng/5dd68c6ece355dbdbd65340ec2927b1d).

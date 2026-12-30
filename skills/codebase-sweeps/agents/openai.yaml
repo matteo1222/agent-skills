@@ -1,0 +1,5 @@
+interface:
+  display_name: "Codebase Sweeps"
+  short_description: "Run Theo's ten codebase-improvement prompts"
+policy:
+  allow_implicit_invocation: false

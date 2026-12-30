@@ -42,6 +42,8 @@ A collection of skills and extensions for AI coding agents, compatible with Clau
 >
 > **Inspired by:** [ThariqS/Learn Quiz gist](https://gist.github.com/ThariqS/1389dcdff9eba4789887a2211370f06b) — incremental teaching, restatement, and quiz workflow adapted as a Codex-compatible skill
 >
+> **Includes:** [Theo's codebase-improvement prompts](https://x.com/theo/status/2136193752117252340) — ten prompts for auditing and speeding up a codebase with parallel agents, quoted verbatim in codebase-sweeps (by [@theo](https://x.com/theo))
+>
 > **Includes:** [DrCatHicks/learning-opportunities](https://github.com/DrCatHicks/learning-opportunities) and [DrCatHicks/learning-goal](https://github.com/DrCatHicks/learning-goal) — evidence-based deliberate-practice exercises and structured learning goal setting for AI-assisted development (CC-BY-4.0, by Dr. Cat Hicks)
 
 ## Contents
